@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTML 批量重命名与整体打包下载工具</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 JSZip 用于纯本地高性能 ZIP 打包 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- 引入字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-200 selection:bg-brand-100 selection:text-brand-700">
+
+  <!-- 全局非阻塞 Toast 提示 -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 打包进度遮罩弹窗 -->
+  <div id="zip-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" id="zip-modal-title">正在本地打包 ZIP...</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="zip-modal-desc">正在读取并写入 HTML 文件，请稍候</p>
+        </div>
+      </div>
+      <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden mb-2">
+        <div id="zip-progress-bar" class="bg-brand-600 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+      </div>
+      <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400 font-mono">
+        <span id="zip-progress-detail">0 / 0</span>
+        <span id="zip-progress-percent">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-white/95 dark:bg-slate-900/95 border-b border-slate-200/90 dark:border-slate-800 sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">HTML 批量重命名与打包工具</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-500/20">
+              100% 本地离线处理
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">支持千级 HTML 文件 / 文件夹极速改名、Title 同步与 ZIP 一键导出</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- 深浅色切换 -->
+        <button id="theme-toggle" type="button" title="切换深色/浅色主题" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+
+        <!-- 一键打包下载按钮 -->
+        <button id="btn-download-zip" type="button" disabled class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 dark:disabled:text-slate-500 disabled:cursor-not-allowed shadow-sm transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>打包下载全部 (ZIP)</span>
+          <span id="badge-count" class="hidden px-1.5 py-0.5 text-xs rounded-md bg-white/20 font-mono">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主工作区 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+
+    <!-- 顶部导入区 -->
+    <section id="drop-zone" class="relative rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/60 hover:border-brand-500 dark:hover:border-brand-500 transition-all p-6 sm:p-8 text-center cursor-pointer group">
+      <input id="file-input" type="file" accept=".html,.htm,text/html" multiple class="hidden">
+      <input id="folder-input" type="file" webkitdirectory directory multiple class="hidden">
+
+      <div class="max-w-xl mx-auto flex flex-col items-center">
+        <div class="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">拖拽 HTML 文件或整个文件夹到此处</h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+          自动过滤提取所有 <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">.html</code> / <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">.htm</code> 文件，内存流式处理，轻松支持数千个文件
+        </p>
+
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          <button id="btn-select-files" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 hover:opacity-90 transition-opacity shadow-sm">
+            选择多个 HTML 文件
+          </button>
+          <button id="btn-select-folder" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300 border border-brand-200 dark:border-brand-500/30 hover:bg-brand-100 dark:hover:bg-brand-500/25 transition-colors">
+            选择整个文件夹
+          </button>
+          <button id="btn-load-demo" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            加载示例数据
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 下方双栏工作台 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- 左侧：批量改名规则控制面板 (4列) -->
+      <aside class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 flex flex-col gap-5 lg:sticky lg:top-20">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-brand-600 dark:text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">批量改名规则</h3>
+          </div>
+          <button id="btn-reset-rules" type="button" class="text-xs font-medium text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 transition-colors">
+            恢复原文件名
+          </button>
+        </div>
+
+        <!-- 规则模式选项卡 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">选择重命名模式</label>
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+            <button type="button" data-mode="sequence" class="rule-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm">
+              序列编号
+            </button>
+            <button type="button" data-mode="replace" class="rule-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+              查找替换
+            </button>
+            <button type="button" data-mode="fromTitle" class="rule-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+              按 Title 命名
+            </button>
+          </div>
+        </div>
+
+        <!-- 模式 1：纯数字 / 自定义序列编号 -->
+        <div id="panel-sequence" class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">文件名前缀</label>
+              <input id="seq-prefix" type="text" placeholder="留空则为纯数字" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">文件名后缀</label>
+              <input id="seq-suffix" type="text" placeholder="如 _cn" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">起始数字</label>
+              <input id="seq-start" type="number" value="1" min="0" class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">步长</label>
+              <input id="seq-step" type="number" value="1" min="1" class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">补零位数</label>
+              <select id="seq-pad" class="w-full px-2.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                <option value="0" selected>不补零 (1)</option>
+                <option value="2">2位 (01)</option>
+                <option value="3">3位 (001)</option>
+                <option value="4">4位 (0001)</option>
+                <option value="5">5位 (00001)</option>
+                <option value="auto">自动对齐</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs">
+            <span class="text-slate-500 dark:text-slate-400">命名示例预览：</span>
+            <span id="seq-preview-sample" class="font-mono font-semibold text-brand-600 dark:text-brand-400">1.html, 2.html, 3.html...</span>
+          </div>
+        </div>
+
+        <!-- 模式 2：查找与替换 -->
+        <div id="panel-replace" class="space-y-3.5 hidden">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-medium text-slate-700 dark:text-slate-300">查找内容（不含扩展名）</label>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                <input id="rep-regex" type="checkbox" class="rounded text-brand-600 focus:ring-brand-500">
+                <span>正则 (Regex)</span>
+              </label>
+            </div>
+            <input id="rep-find" type="text" placeholder="输入要替换的字符或正则表达式" class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">替换为</label>
+            <input id="rep-with" type="text" placeholder="留空表示删除匹配字符" class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+          </div>
+          <p id="rep-error" class="text-xs text-rose-500 hidden"></p>
+        </div>
+
+        <!-- 模式 3：同步网页 <title> 为文件名 -->
+        <div id="panel-fromTitle" class="space-y-3 hidden">
+          <div class="p-3.5 rounded-xl bg-brand-50/70 dark:bg-brand-500/10 border border-brand-200/70 dark:border-brand-500/20 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+            自动提取每个 HTML 文件内部的 <code class="font-mono text-brand-700 dark:text-brand-300">&lt;title&gt;</code> 标签内容作为新文件名，并自动过滤操作系统非法文件名字符（如 <code class="font-mono">\/:*?"&lt;&gt;|</code>）。若原网页无 Title，则保留原文件名。
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">额外前缀</label>
+              <input id="title-prefix" type="text" placeholder="可选" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">额外后缀</label>
+              <input id="title-suffix" type="text" placeholder="可选" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            </div>
+          </div>
+        </div>
+
+        <!-- 通用附加选项 -->
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-medium text-slate-700 dark:text-slate-300">统一输出扩展名</label>
+            <select id="opt-ext" class="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none">
+              <option value="keep">保持原扩展名</option>
+              <option value=".html" selected>统一为 .html</option>
+              <option value=".htm">统一为 .htm</option>
+            </select>
+          </div>
+
+          <!-- 同步新文件名到网页内部 <title> 开关 -->
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 cursor-pointer select-none">
+            <input id="opt-sync-to-html-title" type="checkbox" class="mt-0.5 rounded text-brand-600 focus:ring-brand-500">
+            <div class="text-xs">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 block">同步修改网页内部 &lt;title&gt; 标签</span>
+              <span class="text-slate-500 dark:text-slate-400 mt-0.5 block">开启后，导出时会将 HTML 代码内的 &lt;title&gt; 同步更新为新文件名（不含后缀）</span>
+            </div>
+          </label>
+
+          <!-- 保留文件夹目录结构选项 -->
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 cursor-pointer select-none">
+            <input id="opt-keep-folders" type="checkbox" class="mt-0.5 rounded text-brand-600 focus:ring-brand-500">
+            <div class="text-xs">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 block">ZIP 内保留子文件夹结构</span>
+              <span class="text-slate-500 dark:text-slate-400 mt-0.5 block">关闭时所有文件扁平化放在 ZIP 根目录；开启则按原目录层级存放</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- 排序与应用按钮 -->
+        <div class="pt-2 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+            <span>列表排序方式：</span>
+            <select id="opt-sort" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium focus:outline-none">
+              <option value="natural">自然数字排序 (1, 2, 10)</option>
+              <option value="import">按导入顺序</option>
+              <option value="reverse">倒序排列</option>
+            </select>
+          </div>
+          <button id="btn-apply-rules" type="button" class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 transition-colors shadow-sm">
+            立即应用规则到全部文件
+          </button>
+        </div>
+      </aside>
+
+      <!-- 右侧：实时对照预览列表 (8列) -->
+      <section class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+        <!-- 列表工具栏 -->
+        <div class="p-4 sm:px-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">文件名实时对照预览</h3>
+            <span id="file-stats" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              共 0 个文件
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <!-- 搜索过滤框 -->
+            <div class="relative flex-1 sm:w-56">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input id="search-input" type="text" placeholder="搜索原文件名或 Title..." class="w-full pl-9 pr-3 py-1.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            </div>
+
+            <button id="btn-clear-all" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors shrink-0">
+              清空列表
+            </button>
+          </div>
+        </div>
+
+        <!-- 表格表头 -->
+        <div class="hidden sm:grid sm:grid-cols-12 gap-3 px-5 py-2.5 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div class="col-span-1">#</div>
+          <div class="col-span-4">原文件名</div>
+          <div class="col-span-4">新文件名 (支持单行微调)</div>
+          <div class="col-span-3">原网页 &lt;title&gt;</div>
+        </div>
+
+        <!-- 虚拟/分页渲染容器，保证数千个文件不卡顿 -->
+        <div id="file-list-container" class="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[620px] overflow-y-auto">
+          <!-- 空状态占位 -->
+          <div id="empty-state" class="py-16 px-4 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-300">尚未导入任何 HTML 文件</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">请拖拽文件/文件夹至上方区域，或点击“加载示例数据”体验批量改名与 ZIP 打包</p>
+          </div>
+        </div>
+
+        <!-- 分页底栏（当文件数量超过每页限制时自动出现） -->
+        <div id="pagination-bar" class="hidden px-5 py-3 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <div id="pagination-info">显示第 1 - 100 项，共 0 项</div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-prev-page" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-700">上一页</button>
+            <span id="page-indicator" class="px-2 font-mono font-medium">1 / 1</span>
+            <button id="btn-next-page" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-700">下一页</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * 核心状态管理
+     * items 数组元素结构：
+     * {
+     *   id: string,
+     *   file: File | null,       // 原始 File 对象（按需惰性读取，支持数千个文件秒级导入）
+     *   mockContent: string,     // 仅示例数据时使用
+     *   originalName: string,    // 原文件名（含扩展名）
+     *   relativePath: string,    // 相对目录路径（不含文件名，如 "sub/dir/"）
+     *   newName: string,         // 目标新文件名（含扩展名）
+     *   manualEdited: boolean,   // 是否被用户在右侧单行手动修改过
+     *   originalTitle: string,   // 解析出的原 <title>
+     *   titleParsed: boolean     // 是否已解析过 <title>
+     * }
+     */
+    const state = {
+      items: [],
+      mode: 'sequence', // 'sequence' | 'replace' | 'fromTitle'
+      searchQuery: '',
+      currentPage: 1,
+      pageSize: 100
+    };
+
+    const collator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
+
+    // DOM 引用缓存
+    const els = {
+      dropZone: document.getElementById('drop-zone'),
+      fileInput: document.getElementById('file-input'),
+      folderInput: document.getElementById('folder-input'),
+      btnSelectFiles: document.getElementById('btn-select-files'),
+      btnSelectFolder: document.getElementById('btn-select-folder'),
+      btnLoadDemo: document.getElementById('btn-load-demo'),
+      btnDownloadZip: document.getElementById('btn-download-zip'),
+      badgeCount: document.getElementById('badge-count'),
+      themeToggle: document.getElementById('theme-toggle'),
+      ruleTabs: document.querySelectorAll('.rule-tab'),
+      panelSequence: document.getElementById('panel-sequence'),
+      panelReplace: document.getElementById('panel-replace'),
+      panelFromTitle: document.getElementById('panel-fromTitle'),
+      seqPrefix: document.getElementById('seq-prefix'),
+      seqSuffix: document.getElementById('seq-suffix'),
+      seqStart: document.getElementById('seq-start'),
+      seqStep: document.getElementById('seq-step'),
+      seqPad: document.getElementById('seq-pad'),
+      seqPreviewSample: document.getElementById('seq-preview-sample'),
+      repFind: document.getElementById('rep-find'),
+      repWith: document.getElementById('rep-with'),
+      repRegex: document.getElementById('rep-regex'),
+      repError: document.getElementById('rep-error'),
+      titlePrefix: document.getElementById('title-prefix'),
+      titleSuffix: document.getElementById('title-suffix'),
+      optExt: document.getElementById('opt-ext'),
+      optSyncToHtmlTitle: document.getElementById('opt-sync-to-html-title'),
+      optKeepFolders: document.getElementById('opt-keep-folders'),
+      optSort: document.getElementById('opt-sort'),
+      btnApplyRules: document.getElementById('btn-apply-rules'),
+      btnResetRules: document.getElementById('btn-reset-rules'),
+      fileStats: document.getElementById('file-stats'),
+      searchInput: document.getElementById('search-input'),
+      btnClearAll: document.getElementById('btn-clear-all'),
+      fileListContainer: document.getElementById('file-list-container'),
+      emptyState: document.getElementById('empty-state'),
+      paginationBar: document.getElementById('pagination-bar'),
+      paginationInfo: document.getElementById('pagination-info'),
+      pageIndicator: document.getElementById('page-indicator'),
+      btnPrevPage: document.getElementById('btn-prev-page'),
+      btnNextPage: document.getElementById('btn-next-page'),
+      zipModal: document.getElementById('zip-modal'),
+      zipModalTitle: document.getElementById('zip-modal-title'),
+      zipModalDesc: document.getElementById('zip-modal-desc'),
+      zipProgressBar: document.getElementById('zip-progress-bar'),
+      zipProgressDetail: document.getElementById('zip-progress-detail'),
+      zipProgressPercent: document.getElementById('zip-progress-percent'),
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    // 非阻塞 Toast 通知
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-900 text-white dark:bg-slate-800 border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // 工具函数：拆分文件名与扩展名
+    function splitFilename(filename) {
+      const lastDot = filename.lastIndexOf('.');
+      if (lastDot <= 0) return { base: filename, ext: '.html' };
+      return {
+        base: filename.slice(0, lastDot),
+        ext: filename.slice(lastDot)
+      };
+    }
+
+    // 工具函数：净化操作系统非法文件名字符
+    function sanitizeFilename(name) {
+      return name
+        .replace(/[\\/:*?"<>|\r\n\t]+/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^\.+|\.+$/g, '') || 'untitled';
+    }
+
+    // 工具函数：从 HTML 字符串中提取 <title>
+    function extractHtmlTitle(htmlText) {
+      const match = htmlText.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      if (!match) return '';
+      const txt = document.createElement('textarea');
+      txt.innerHTML = match[1];
+      return txt.value.replace(/\s+/g, ' ').trim();
+    }
+
+    // 工具函数：替换或插入 HTML 字符串中的 <title>
+    function replaceHtmlTitle(htmlText, newTitleText) {
+      const escapedTitle = newTitleText
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const titleRegex = /(<title[^>]*>)([\s\S]*?)(<\/title>)/i;
+      if (titleRegex.test(htmlText)) {
+        return htmlText.replace(titleRegex, `$1${escapedTitle}$3`);
+      }
+      if (/<\/head>/i.test(htmlText)) {
+        return htmlText.replace(/<\/head>/i, `  <title>${escapedTitle}</title>\n</head>`);
+      }
+      return `<title>${escapedTitle}</title>\n` + htmlText;
+    }
+
+    // 读取单个条目的原始 HTML 文本
+    async function readItemText(item) {
+      if (item.mockContent !== undefined && item.mockContent !== null) {
+        return item.mockContent;
+      }
+      if (item.file) {
+        return await item.file.text();
+      }
+      return '';
+    }
+
+    // 批量异步解析所有未解析文件的 <title>（分批让出主线程，避免千级文件阻塞 UI）
+    async function parseTitlesInBackground(itemsToParse) {
+      const batchSize = 80;
+      for (let i = 0; i < itemsToParse.length; i += batchSize) {
+        const chunk = itemsToParse.slice(i, i + batchSize);
+        await Promise.all(chunk.map(async (item) => {
+          if (item.titleParsed) return;
+          try {
+            // 仅读取前 16KB 头部即可快速提取 <title>，极大提升数千大文件解析速度
+            let headText = '';
+            if (item.mockContent !== undefined && item.mockContent !== null) {
+              headText = item.mockContent.slice(0, 16384);
+            } else if (item.file) {
+              const slice = item.file.slice(0, 16384);
+              headText = await slice.text();
+            }
+            item.originalTitle = extractHtmlTitle(headText);
+          } catch (err) {
+            item.originalTitle = '';
+          } finally {
+            item.titleParsed = true;
+          }
+        }));
+        if (state.mode === 'fromTitle') {
+          applyRules(false);
+        }
+        renderList();
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+
+    // 导入 FileList 或 File 数组
+    async function handleIncomingFiles(fileList) {
+      const validFiles = Array.from(fileList).filter(f => /\.(html|htm)$/i.test(f.name));
+      if (validFiles.length === 0) {
+        showToast('未检测到 .html 或 .htm 文件', 'warning');
+        return;
+      }
+
+      const newItems = validFiles.map((file, idx) => {
+        let relPath = '';
+        if (file.webkitRelativePath) {
+          const parts = file.webkitRelativePath.split('/');
+          parts.pop();
+          if (parts.length > 0) relPath = parts.join('/') + '/';
+        }
+        return {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}_${idx}`,
+          file,
+          mockContent: null,
+          originalName: file.name,
+          relativePath: relPath,
+          newName: file.name,
+          manualEdited: false,
+          originalTitle: '',
+          titleParsed: false
+        };
+      });
+
+      state.items = state.items.concat(newItems);
+      sortItems();
+      applyRules(true);
+      state.currentPage = 1;
+      renderList();
+      showToast(`成功导入 ${newItems.length} 个 HTML 文件`, 'success');
+
+      // 后台异步解析 <title>
+      parseTitlesInBackground(newItems);
+    }
+
+    // 支持拖拽文件夹递归遍历（DataTransferItem.webkitGetAsEntry）
+    async function traverseFileTree(entry, path = '') {
+      if (entry.isFile) {
+        return new Promise((resolve) => {
+          entry.file((file) => {
+            if (/\.(html|htm)$/i.test(file.name)) {
+              Object.defineProperty(file, 'customRelativePath', { value: path });
+              resolve([file]);
+            } else {
+              resolve([]);
+            }
+          }, () => resolve([]));
+        });
+      } else if (entry.isDirectory) {
+        const dirReader = entry.createReader();
+        const entries = await new Promise((resolve) => {
+          const allEntries = [];
+          const readBatch = () => {
+            dirReader.readEntries((batch) => {
+              if (!batch.length) {
+                resolve(allEntries);
+              } else {
+                allEntries.push(...batch);
+                readBatch();
+              }
+            }, () => resolve(allEntries));
+          };
+          readBatch();
+        });
+        let files = [];
+        for (const child of entries) {
+          const childFiles = await traverseFileTree(child, path + entry.name + '/');
+          files = files.concat(childFiles);
+        }
+        return files;
+      }
+      return [];
+    }
+
+    // 排序当前列表
+    function sortItems() {
+      const sortMode = els.optSort.value;
+      if (sortMode === 'natural') {
+        state.items.sort((a, b) => collator.compare(a.originalName, b.originalName));
+      } else if (sortMode === 'reverse') {
+        state.items.sort((a, b) => collator.compare(b.originalName, a.originalName));
+      }
+    }
+
+    // 更新序列命名示例预览
+    function updateSequenceSample() {
+      const prefix = els.seqPrefix.value;
+      const suffix = els.seqSuffix.value;
+      const start = parseInt(els.seqStart.value, 10) || 0;
+      const step = Math.max(1, parseInt(els.seqStep.value, 10) || 1);
+      const padVal = els.seqPad.value;
+      const ext = els.optExt.value === 'keep' ? '.html' : els.optExt.value;
+
+      const total = Math.max(state.items.length, 3);
+      const maxNum = start + (total - 1) * step;
+      const padLen = padVal === 'auto' ? String(maxNum).length : parseInt(padVal, 10);
+
+      const samples = [0, 1, 2].map(i => {
+        const numStr = String(start + i * step).padStart(padLen, '0');
+        return `${prefix}${numStr}${suffix}${ext}`;
+      });
+      els.seqPreviewSample.textContent = `${samples.join(', ')}...`;
+    }
+
+    // 核心：根据当前规则计算所有文件的新文件名
+    function applyRules(resetManual = false) {
+      els.repError.classList.add('hidden');
+      const extOption = els.optExt.value;
+      const total = state.items.length;
+
+      // 序列参数预计算
+      const prefix = els.seqPrefix.value;
+      const suffix = els.seqSuffix.value;
+      const start = parseInt(els.seqStart.value, 10);
+      const safeStart = Number.isNaN(start) ? 1 : start;
+      const step = Math.max(1, parseInt(els.seqStep.value, 10) || 1);
+      const padVal = els.seqPad.value;
+      const maxNum = safeStart + Math.max(0, total - 1) * step;
+      const padLen = padVal === 'auto' ? String(maxNum).length : parseInt(padVal, 10);
+
+      // 查找替换正则预编译
+      let findRegex = null;
+      const findStr = els.repFind.value;
+      const replaceStr = els.repWith.value;
+      const useRegex = els.repRegex.checked;
+      if (state.mode === 'replace' && findStr) {
+        try {
+          findRegex = useRegex ? new RegExp(findStr, 'g') : null;
+        } catch (err) {
+          els.repError.textContent = `正则表达式语法错误: ${err.message}`;
+          els.repError.classList.remove('hidden');
+          return;
+        }
+      }
+
+      const titlePrefix = els.titlePrefix.value;
+      const titleSuffix = els.titleSuffix.value;
+
+      state.items.forEach((item, index) => {
+        if (item.manualEdited && !resetManual) return;
+        if (resetManual) item.manualEdited = false;
+
+        const { base: origBase, ext: origExt } = splitFilename(item.originalName);
+        const targetExt = extOption === 'keep' ? origExt : extOption;
+        let newBase = origBase;
+
+        if (state.mode === 'sequence') {
+          const num = safeStart + index * step;
+          const numStr = padLen > 0 ? String(num).padStart(padLen, '0') : String(num);
+          newBase = `${prefix}${numStr}${suffix}`;
+        } else if (state.mode === 'replace') {
+          if (findStr) {
+            if (useRegex && findRegex) {
+              newBase = origBase.replace(findRegex, replaceStr);
+            } else {
+              newBase = origBase.split(findStr).join(replaceStr);
+            }
+          }
+          newBase = sanitizeFilename(newBase);
+        } else if (state.mode === 'fromTitle') {
+          const cleanTitle = sanitizeFilename(item.originalTitle || origBase);
+          newBase = sanitizeFilename(`${titlePrefix}${cleanTitle}${titleSuffix}`);
+        }
+
+        item.newName = `${newBase}${targetExt}`;
+      });
+
+      updateSequenceSample();
+    }
+
+    // 渲染右侧文件对照列表（带分页与搜索过滤）
+    function renderList() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = q
+        ? state.items.filter(item =>
+            item.originalName.toLowerCase().includes(q) ||
+            item.newName.toLowerCase().includes(q) ||
+            (item.originalTitle && item.originalTitle.toLowerCase().includes(q))
+          )
+        : state.items;
+
+      // 更新顶部按钮与统计状态
+      const totalCount = state.items.length;
+      els.fileStats.textContent = q
+        ? `筛选 ${filtered.length} / 共 ${totalCount} 个文件`
+        : `共 ${totalCount} 个文件`;
+
+      els.btnDownloadZip.disabled = totalCount === 0;
+      if (totalCount > 0) {
+        els.badgeCount.textContent = totalCount;
+        els.badgeCount.classList.remove('hidden');
+      } else {
+        els.badgeCount.classList.add('hidden');
+      }
+
+      if (filtered.length === 0) {
+        els.fileListContainer.innerHTML = '';
+        els.emptyState.classList.remove('hidden');
+        if (totalCount > 0 && q) {
+          els.emptyState.querySelector('p.text-sm').textContent = '没有匹配搜索条件的文件';
+          els.emptyState.querySelector('p.text-xs').textContent = '请尝试更换关键词或清空搜索框';
+        } else {
+          els.emptyState.querySelector('p.text-sm').textContent = '尚未导入任何 HTML 文件';
+          els.emptyState.querySelector('p.text-xs').textContent = '请拖拽文件/文件夹至上方区域，或点击“加载示例数据”体验批量改名与 ZIP 打包';
+        }
+        els.fileListContainer.appendChild(els.emptyState);
+        els.paginationBar.classList.add('hidden');
+        return;
+      }
+
+      els.emptyState.classList.add('hidden');
+
+      // 分页计算
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+      const startIdx = (state.currentPage - 1) * state.pageSize;
+      const endIdx = Math.min(startIdx + state.pageSize, filtered.length);
+      const pageItems = filtered.slice(startIdx, endIdx);
+
+      if (filtered.length > state.pageSize) {
+        els.paginationBar.classList.remove('hidden');
+        els.paginationInfo.textContent = `显示第 ${startIdx + 1} - ${endIdx} 项，共 ${filtered.length} 项`;
+        els.pageIndicator.textContent = `${state.currentPage} / ${totalPages}`;
+        els.btnPrevPage.disabled = state.currentPage <= 1;
+        els.btnNextPage.disabled = state.currentPage >= totalPages;
+      } else {
+        els.paginationBar.classList.add('hidden');
+      }
+
+      // 构建 DOM 片段
+      const frag = document.createDocumentFragment();
+      pageItems.forEach((item, idx) => {
+        const globalIndex = startIdx + idx + 1;
+        const isChanged = item.originalName !== item.newName;
+
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 px-4 sm:px-5 py-3 items-center hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition-colors text-xs';
+
+        // 序号
+        const colIdx = document.createElement('div');
+        colIdx.className = 'hidden sm:block sm:col-span-1 font-mono text-slate-400';
+        colIdx.textContent = globalIndex;
+
+        // 原文件名
+        const colOrig = document.createElement('div');
+        colOrig.className = 'sm:col-span-4 min-w-0';
+        colOrig.innerHTML = `
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="sm:hidden font-mono text-slate-400 shrink-0">#${globalIndex}</span>
+            <span class="font-mono text-slate-700 dark:text-slate-300 truncate" title="${escapeAttr(item.relativePath + item.originalName)}">${escapeHtml(item.originalName)}</span>
+          </div>
+          ${item.relativePath ? `<div class="text-[11px] text-slate-400 truncate font-mono mt-0.5">${escapeHtml(item.relativePath)}</div>` : ''}
+        `;
+
+        // 新文件名（可单行直接修改）
+        const colNew = document.createElement('div');
+        colNew.className = 'sm:col-span-4 min-w-0 flex items-center gap-1.5';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = item.newName;
+        input.className = `w-full px-2.5 py-1.5 rounded-lg font-mono text-xs border transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/30 ${
+          isChanged
+            ? 'bg-emerald-50/60 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-medium'
+            : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+        }`;
+        input.addEventListener('change', (e) => {
+          const val = e.target.value.trim();
+          if (val) {
+            item.newName = val;
+            item.manualEdited = true;
+            renderList();
+          } else {
+            e.target.value = item.newName;
+          }
+        });
+        colNew.appendChild(input);
+
+        // 原网页 <title>
+        const colTitle = document.createElement('div');
+        colTitle.className = 'sm:col-span-3 min-w-0 flex items-center justify-between gap-2';
+        const titleSpan = document.createElement('span');
+        if (!item.titleParsed) {
+          titleSpan.className = 'text-slate-400 italic truncate';
+          titleSpan.textContent = '解析中...';
+        } else if (item.originalTitle) {
+          titleSpan.className = 'text-slate-600 dark:text-slate-400 truncate';
+          titleSpan.textContent = item.originalTitle;
+          titleSpan.title = item.originalTitle;
+        } else {
+          titleSpan.className = 'text-slate-400/70 italic truncate';
+          titleSpan.textContent = '(无 Title)';
+        }
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = '移除此文件';
+        delBtn.className = 'p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 shrink-0 transition-colors';
+        delBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`;
+        delBtn.addEventListener('click', () => {
+          state.items = state.items.filter(x => x.id !== item.id);
+          applyRules(false);
+          renderList();
+        });
+
+        colTitle.appendChild(titleSpan);
+        colTitle.appendChild(delBtn);
+
+        row.appendChild(colIdx);
+        row.appendChild(colOrig);
+        row.appendChild(colNew);
+        row.appendChild(colTitle);
+        frag.appendChild(row);
+      });
+
+      els.fileListContainer.innerHTML = '';
+      els.fileListContainer.appendChild(frag);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, '&quot;');
+    }
+
+    // 一键打包下载全部 (ZIP)
+    async function exportAllAsZip() {
+      if (state.items.length === 0) return;
+      if (typeof JSZip === 'undefined') {
+        showToast('JSZip 组件尚未加载完成，请稍后重试', 'error');
+        return;
+      }
+
+      const zip = new JSZip();
+      const syncTitle = els.optSyncToHtmlTitle.checked;
+      const keepFolders = els.optKeepFolders.checked;
+      const usedPaths = new Set();
+      const total = state.items.length;
+
+      // 显示进度弹窗
+      els.zipModal.classList.remove('hidden');
+      els.zipModal.classList.add('flex');
+      els.zipModalTitle.textContent = '正在准备文件并写入 ZIP...';
+      els.zipProgressBar.style.width = '0%';
+      els.zipProgressDetail.textContent = `0 / ${total}`;
+      els.zipProgressPercent.textContent = '0%';
+
+      try {
+        // 分批读取文件并添加至 JSZip（防止数千个文件并发读取导致内存峰值过高）
+        const chunkSize = 50;
+        for (let i = 0; i < total; i += chunkSize) {
+          const chunk = state.items.slice(i, i + chunkSize);
+          await Promise.all(chunk.map(async (item) => {
+            const folderPrefix = keepFolders ? item.relativePath : '';
+            let candidateName = sanitizeFilename(item.newName);
+            if (!/\.(html|htm)$/i.test(candidateName)) {
+              candidateName += '.html';
+            }
+
+            // 自动解决 ZIP 内重名冲突（追加 (1), (2)...）
+            let fullZipPath = folderPrefix + candidateName;
+            if (usedPaths.has(fullZipPath.toLowerCase())) {
+              const { base, ext } = splitFilename(candidateName);
+              let counter = 1;
+              while (usedPaths.has(`${folderPrefix}${base}_${counter}${ext}`.toLowerCase())) {
+                counter++;
+              }
+              candidateName = `${base}_${counter}${ext}`;
+              fullZipPath = folderPrefix + candidateName;
+            }
+            usedPaths.add(fullZipPath.toLowerCase());
+
+            if (syncTitle) {
+              const rawHtml = await readItemText(item);
+              const { base: newTitleName } = splitFilename(candidateName);
+              const updatedHtml = replaceHtmlTitle(rawHtml, newTitleName);
+              zip.file(fullZipPath, updatedHtml);
+            } else if (item.file) {
+              // 未修改内容时直接传入 File/Blob 对象，零额外内存拷贝
+              zip.file(fullZipPath, item.file);
+            } else {
+              zip.file(fullZipPath, item.mockContent || '');
+            }
+          }));
+
+          const processed = Math.min(i + chunkSize, total);
+          const pct = Math.round((processed / total) * 50); // 前 50% 为读取写入阶段
+          els.zipProgressBar.style.width = `${pct}%`;
+          els.zipProgressDetail.textContent = `已装载 ${processed} / ${total} 个文件`;
+          els.zipProgressPercent.textContent = `${pct}%`;
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        els.zipModalTitle.textContent = '正在生成 ZIP 压缩包...';
+        const blob = await zip.generateAsync(
+          { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 5 } },
+          (metadata) => {
+            const pct = 50 + Math.round(metadata.percent * 0.5);
+            els.zipProgressBar.style.width = `${pct}%`;
+            els.zipProgressDetail.textContent = `压缩进度 (${total} 个文件)`;
+            els.zipProgressPercent.textContent = `${pct}%`;
+          }
+        );
+
+        // 触发浏览器下载
+        const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        const zipFilename = `renamed_html_${total}files_${timestamp}.zip`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = zipFilename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+        showToast(`成功打包 ${total} 个 HTML 文件并开始下载！`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(`打包失败: ${err.message}`, 'error');
+      } finally {
+        els.zipModal.classList.add('hidden');
+        els.zipModal.classList.remove('flex');
+      }
+    }
+
+    // 加载示例数据（快速体验批量数字重命名、Title 同步与 ZIP 打包）
+    function loadDemoData() {
+      const demos = [
+        { name: 'about_us_page_v2.html', title: '关于我们 - 星辰科技官网' },
+        { name: 'product-detail-01.html', title: '智能家居中控面板 Pro' },
+        { name: 'news_2026_11_22.htm', title: '公司荣获年度技术创新奖' },
+        { name: 'contact_form_final.html', title: '联系我们与商务合作' },
+        { name: 'user-guide-intro.html', title: '快速入门使用指南' },
+        { name: 'privacy_policy_zh.html', title: '用户隐私保护政策' },
+        { name: 'pricing_plans.html', title: '企业版与个人版定价方案' },
+        { name: 'faq_support.html', title: '常见问题解答 (FAQ)' }
+      ];
+
+      const mockItems = demos.map((d, i) => ({
+        id: `demo_${Date.now()}_${i}`,
+        file: null,
+        mockContent: `<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n  <meta charset="UTF-8">\n  <title>${d.title}</title>\n</head>\n<body>\n  <h1>${d.title}</h1>\n  <p>这是示例文件 ${d.name} 的原始正文内容。</p>\n</body>\n</html>`,
+        originalName: d.name,
+        relativePath: i % 3 === 0 ? 'pages/' : '',
+        newName: d.name,
+        manualEdited: false,
+        originalTitle: d.title,
+        titleParsed: true
+      }));
+
+      state.items = state.items.concat(mockItems);
+      sortItems();
+      applyRules(true);
+      state.currentPage = 1;
+      renderList();
+      showToast(`已加载 ${mockItems.length} 个示例 HTML 文件`, 'success');
+    }
+
+    // 事件绑定
+    function bindEvents() {
+      // 深浅色切换
+      els.themeToggle.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+
+      // 文件与文件夹选择
+      els.btnSelectFiles.addEventListener('click', (e) => {
+        e.stopPropagation();
+        els.fileInput.value = '';
+        els.fileInput.click();
+      });
+      els.btnSelectFolder.addEventListener('click', (e) => {
+        e.stopPropagation();
+        els.folderInput.value = '';
+        els.folderInput.click();
+      });
+      els.btnLoadDemo.addEventListener('click', (e) => {
+        e.stopPropagation();
+        loadDemoData();
+      });
+      els.dropZone.addEventListener('click', () => {
+        els.fileInput.value = '';
+        els.fileInput.click();
+      });
+
+      els.fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handleIncomingFiles(e.target.files);
+      });
+      els.folderInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handleIncomingFiles(e.target.files);
+      });
+
+      // 拖拽上传（支持文件与多层级文件夹）
+      ['dragenter', 'dragover'].forEach(evtName => {
+        els.dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropZone.classList.add('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-500/10');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evtName => {
+        els.dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropZone.classList.remove('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-500/10');
+        });
+      });
+      els.dropZone.addEventListener('drop', async (e) => {
+        const items = e.dataTransfer?.items;
+        if (items && items.length && items[0].webkitGetAsEntry) {
+          let collectedFiles = [];
+          for (let i = 0; i < items.length; i++) {
+            const entry = items[i].webkitGetAsEntry();
+            if (entry) {
+              const files = await traverseFileTree(entry, '');
+              collectedFiles = collectedFiles.concat(files);
+            }
+          }
+          if (collectedFiles.length > 0) {
+            // 统一映射 customRelativePath 到 webkitRelativePath 兼容处理
+            const wrapped = collectedFiles.map(f => {
+              if (f.customRelativePath && !f.webkitRelativePath) {
+                Object.defineProperty(f, 'webkitRelativePath', { value: f.customRelativePath + f.name });
+              }
+              return f;
+            });
+            handleIncomingFiles(wrapped);
+            return;
+          }
+        }
+        if (e.dataTransfer?.files?.length) {
+          handleIncomingFiles(e.dataTransfer.files);
+        }
+      });
+
+      // 规则模式切换
+      els.ruleTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          state.mode = tab.dataset.mode;
+          els.ruleTabs.forEach(t => {
+            const active = t === tab;
+            t.className = active
+              ? 'rule-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm'
+              : 'rule-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+          });
+          els.panelSequence.classList.toggle('hidden', state.mode !== 'sequence');
+          els.panelReplace.classList.toggle('hidden', state.mode !== 'replace');
+          els.panelFromTitle.classList.toggle('hidden', state.mode !== 'fromTitle');
+          applyRules(false);
+          renderList();
+        });
+      });
+
+      // 规则输入实时联动预览
+      const liveInputs = [
+        els.seqPrefix, els.seqSuffix, els.seqStart, els.seqStep, els.seqPad,
+        els.repFind, els.repWith, els.repRegex,
+        els.titlePrefix, els.titleSuffix, els.optExt
+      ];
+      liveInputs.forEach(input => {
+        input.addEventListener('input', () => {
+          applyRules(false);
+          renderList();
+        });
+        input.addEventListener('change', () => {
+          applyRules(false);
+          renderList();
+        });
+      });
+
+      // 排序切换
+      els.optSort.addEventListener('change', () => {
+        sortItems();
+        applyRules(false);
+        renderList();
+      });
+
+      // 立即应用规则（覆盖单行手动微调）
+      els.btnApplyRules.addEventListener('click', () => {
+        if (state.items.length === 0) {
+          showToast('请先导入需要重命名的 HTML 文件', 'warning');
+          return;
+        }
+        applyRules(true);
+        renderList();
+        showToast('已将当前规则应用到全部文件', 'success');
+      });
+
+      // 恢复原文件名
+      els.btnResetRules.addEventListener('click', () => {
+        state.items.forEach(item => {
+          item.newName = item.originalName;
+          item.manualEdited = true;
+        });
+        renderList();
+        showToast('已恢复所有文件为原始文件名', 'info');
+      });
+
+      // 搜索过滤
+      els.searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        state.currentPage = 1;
+        renderList();
+      });
+
+      // 清空列表
+      els.btnClearAll.addEventListener('click', () => {
+        state.items = [];
+        state.currentPage = 1;
+        renderList();
+        showToast('已清空文件列表', 'info');
+      });
+
+      // 分页控制
+      els.btnPrevPage.addEventListener('click', () => {
+        if (state.currentPage > 1) {
+          state.currentPage--;
+          renderList();
+        }
+      });
+      els.btnNextPage.addEventListener('click', () => {
+        state.currentPage++;
+        renderList();
+      });
+
+      // 一键打包下载 ZIP
+      els.btnDownloadZip.addEventListener('click', exportAllAsZip);
+    }
+
+    // 初始化
+    bindEvents();
+    updateSequenceSample();
+  </script>
+</body>
+</html>
