@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>到位速递 · 至尊黑金推荐卡</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg-obsidian: #050608;
+    --card-obsidian: linear-gradient(150deg, #1b1712 0%, #0d0e12 38%, #07080b 75%, #16120c 100%);
+    --gold-24k: #d4af37;
+    --gold-champagne: #f7e4b5;
+    --gold-rose: #c9a050;
+    --gold-deep: #8c6a24;
+    --gold-gradient: linear-gradient(135deg, #fff2cc 0%, #e6c36e 30%, #c89b3c 65%, #f5df9c 100%);
+    --text-main: #f8f5ef;
+    --text-muted: #a69b86;
+    --border-gold: rgba(212, 175, 55, 0.48);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background:
+      radial-gradient(circle at 18% 15%, rgba(212, 175, 55, 0.14), transparent 36%),
+      radial-gradient(circle at 82% 85%, rgba(184, 134, 11, 0.12), transparent 40%),
+      var(--bg-obsidian);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Songti SC", serif;
+    min-height: 100vh;
+    padding: 28px 16px 52px;
+    color: var(--text-main);
+  }
+
+  .page-wrap {
+    max-width: 1000px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 450px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 920px) {
+    .page-wrap { grid-template-columns: 1fr; }
+  }
+
+  /* 顶奢黑金主卡 */
+  .promo-badge-card {
+    position: relative;
+    background: var(--card-obsidian);
+    border: 1.5px solid var(--border-gold);
+    border-radius: 22px;
+    padding: 30px 24px 26px;
+    box-shadow:
+      0 28px 70px rgba(0, 0, 0, 0.92),
+      0 0 42px rgba(212, 175, 55, 0.11),
+      inset 0 1px 0 rgba(255, 242, 204, 0.35),
+      inset 0 0 0 1px rgba(212, 175, 55, 0.12);
+    overflow: hidden;
+  }
+
+  /* 细斜金属拉丝纹 */
+  .promo-badge-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(
+        -32deg,
+        rgba(255, 242, 204, 0.018) 0px,
+        rgba(255, 242, 204, 0.018) 1px,
+        transparent 1px,
+        transparent 7px
+      ),
+      radial-gradient(circle at 85% 0%, rgba(247, 228, 181, 0.2), transparent 46%);
+    pointer-events: none;
+  }
+
+  /* 内层鎏金细框 */
+  .promo-badge-card::after {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border-radius: 15px;
+    border: 1px solid rgba(212, 175, 55, 0.26);
+    pointer-events: none;
+  }
+
+  .card-content {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* 四角皇家金角标 */
+  .corner {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-color: var(--gold-champagne);
+    border-style: solid;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0.9;
+  }
+  .corner.tl { top: 14px; left: 14px; border-width: 2px 0 0 2px; border-top-left-radius: 4px; }
+  .corner.tr { top: 14px; right: 14px; border-width: 2px 2px 0 0; border-top-right-radius: 4px; }
+  .corner.bl { bottom: 14px; left: 14px; border-width: 0 0 2px 2px; border-bottom-left-radius: 4px; }
+  .corner.br { bottom: 14px; right: 14px; border-width: 0 2px 2px 0; border-bottom-right-radius: 4px; }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+  }
+
+  .brand-tag {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    background: var(--gold-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-diamond {
+    width: 8px;
+    height: 8px;
+    background: var(--gold-gradient);
+    transform: rotate(45deg);
+    box-shadow: 0 0 10px rgba(247, 228, 181, 0.8);
+  }
+
+  .status-pill {
+    font-size: 10.5px;
+    letter-spacing: 1px;
+    padding: 4px 11px;
+    border-radius: 99px;
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(140, 106, 36, 0.14));
+    color: var(--gold-champagne);
+    border: 1px solid rgba(247, 228, 181, 0.4);
+  }
+
+  .hero-section {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .icon-box {
+    flex-shrink: 0;
+    width: 82px;
+    height: 82px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, rgba(212, 175, 55, 0.2), rgba(10, 10, 12, 0.9));
+    border: 1.5px solid rgba(247, 228, 181, 0.45);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 242, 204, 0.35);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .hero-text h2 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    line-height: 1.3;
+    color: #fff8e7;
+    margin-bottom: 6px;
+  }
+
+  .reward-amount {
+    display: inline-flex;
+    align-items: baseline;
+    background: var(--gold-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 900;
+    filter: drop-shadow(0 2px 8px rgba(212, 175, 55, 0.3));
+  }
+
+  .reward-amount .currency { font-size: 17px; margin-right: 3px; }
+  .reward-amount .number { font-size: 38px; letter-spacing: 0px; line-height: 1; font-family: Georgia, "Times New Roman", serif; }
+  .reward-amount .unit { font-size: 12.5px; margin-left: 5px; letter-spacing: 0.5px; }
+
+  /* 象牙白鎏金二维码底座 */
+  .qr-section {
+    background: linear-gradient(180deg, rgba(212, 175, 55, 0.08) 0%, rgba(12, 12, 15, 0.72) 100%);
+    border: 1px solid rgba(212, 175, 55, 0.38);
+    border-radius: 16px;
+    padding: 18px 14px;
+    text-align: center;
+    margin-bottom: 16px;
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .qr-frame {
+    display: inline-flex;
+    padding: 7px;
+    border-radius: 13px;
+    background: var(--gold-gradient);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), 0 0 20px rgba(212, 175, 55, 0.22);
+    margin-bottom: 11px;
+  }
+
+  #qrcode {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    background: #fffdf7;
+    padding: 8px;
+    border-radius: 8px;
+  }
+
+  .code-label {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    letter-spacing: 0.8px;
+    margin-bottom: 5px;
+  }
+
+  .code-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 2.2px;
+    background: var(--gold-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    user-select: all;
+  }
+
+  .qr-url-hint {
+    font-size: 10.5px;
+    color: #8f8470;
+    margin-top: 6px;
+    word-break: break-all;
+  }
+
+  .rules-list {
+    background: rgba(255, 248, 225, 0.03);
+    border-radius: 12px;
+    padding: 13px 15px;
+    margin-bottom: 16px;
+    border: 1px solid rgba(212, 175, 55, 0.2);
+  }
+
+  .rule-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-bottom: 7px;
+    line-height: 1.5;
+  }
+
+  .rule-item:last-child { margin-bottom: 0; }
+  .rule-item strong { color: #f7e4b5; font-weight: 600; }
+  .check-icon { color: var(--gold-24k); font-size: 12px; flex-shrink: 0; margin-top: 2px; }
+
+  .cta-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .btn-copy, .btn-secondary, .btn-sm {
+    border: none;
+    border-radius: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.22s ease;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .btn-copy {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    letter-spacing: 0.6px;
+    background: var(--gold-gradient);
+    color: #141008;
+    box-shadow: 0 6px 20px rgba(212, 175, 55, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  .btn-secondary {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    letter-spacing: 0.6px;
+    background: rgba(212, 175, 55, 0.1);
+    color: var(--gold-champagne);
+    border: 1px solid rgba(212, 175, 55, 0.42);
+  }
+
+  .btn-copy:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-secondary:hover { background: rgba(212, 175, 55, 0.18); transform: translateY(-1px); }
+  .btn-copy:active, .btn-secondary:active, .btn-sm:active { transform: scale(0.98); }
+
+  /* 右侧管理面板 */
+  .right-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .panel-card {
+    background: linear-gradient(145deg, #151412 0%, #0b0c10 100%);
+    border: 1px solid rgba(212, 175, 55, 0.34);
+    border-radius: 20px;
+    padding: 24px 22px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 242, 204, 0.14);
+  }
+
+  .panel-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: var(--gold-champagne);
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 560px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(212, 175, 55, 0.28);
+    background: rgba(6, 7, 10, 0.9);
+    color: #fff8e7;
+    font-size: 13.5px;
+    outline: none;
+  }
+
+  input:focus {
+    border-color: var(--gold-champagne);
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16);
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .btn-sm {
+    padding: 6px 11px;
+    font-size: 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-main);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .btn-sm.gold {
+    background: rgba(212, 175, 55, 0.18);
+    color: var(--gold-champagne);
+    border-color: rgba(212, 175, 55, 0.45);
+  }
+
+  .btn-sm.danger {
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.35);
+  }
+
+  .table-wrap { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  th, td {
+    padding: 10px 8px;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.12);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gold-champagne);
+    font-weight: 600;
+    background: rgba(212, 175, 55, 0.05);
+  }
+
+  .status-unused { color: #34d399; font-weight: 600; }
+  .status-used { color: var(--gold-champagne); font-weight: 600; }
+  .ticket-tag {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: ui-monospace, monospace;
+  }
+
+  /* 扫码落地页：尊贵弹出验证码并跳转 */
+  .scan-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 5, 8, 0.96);
+    backdrop-filter: blur(10px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    z-index: 999;
+  }
+
+  .scan-modal.active { display: flex; }
+
+  .scan-box {
+    width: 100%;
+    max-width: 400px;
+    background: var(--card-obsidian);
+    border: 1.5px solid var(--gold-24k);
+    border-radius: 22px;
+    padding: 30px 24px;
+    text-align: center;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.92), 0 0 40px rgba(212, 175, 55, 0.2);
+  }
+
+  .scan-title {
+    font-size: 13px;
+    letter-spacing: 2px;
+    background: var(--gold-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+
+  .scan-heading {
+    font-size: 21px;
+    font-weight: 800;
+    color: #fff8e7;
+    margin-bottom: 14px;
+  }
+
+  .scan-code-box {
+    background: rgba(212, 175, 55, 0.12);
+    border: 1px dashed var(--gold-champagne);
+    border-radius: 14px;
+    padding: 15px;
+    margin-bottom: 14px;
+  }
+
+  .scan-code-num {
+    font-family: ui-monospace, monospace;
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--gold-champagne);
+    letter-spacing: 2.5px;
+    user-select: all;
+  }
+
+  .scan-countdown {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    line-height: 1.55;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--gold-gradient);
+    color: #141008;
+    font-size: 12.5px;
+    font-weight: 800;
+    padding: 8px 20px;
+    border-radius: 99px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s ease;
+    white-space: nowrap;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+    z-index: 1000;
+  }
+
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- 客户扫码打开网页时弹出的验证码 + 自动跳转层 -->
+<div class="scan-modal" id="scanModal">
+  <div class="scan-box">
+    <div class="scan-title">◆ 到位速递 · 尊享验证码 ◆</div>
+    <div class="scan-heading">已为您激活 ¥88 贵宾礼遇</div>
+    <div class="scan-code-box">
+      <div style="font-size:12px;color:#a69b86;margin-bottom:5px;">请截图或复制下方专属验证码</div>
+      <div class="scan-code-num" id="scannedCodeText">DW-000000</div>
+    </div>
+    <div class="scan-countdown">
+      正在为您跳转至回国行李报价页（<span id="countdownNum">3</span> 秒）…<br>
+      下单出示此验证码，推荐人立得 ¥88
+    </div>
+    <div class="cta-group" style="margin-bottom:0;">
+      <button class="btn-secondary" onclick="copyScannedCode()">复制验证码</button>
+      <button class="btn-copy" onclick="jumpToPricePage()">立即查看价格 →</button>
+    </div>
+  </div>
+</div>
+
+<div class="page-wrap">
+  <!-- 左侧：至尊黑金推荐卡 -->
+  <div class="promo-badge-card">
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+    <div class="card-content">
+      <div class="card-header">
+        <div class="brand-tag">
+          <span class="brand-diamond"></span>
+          到位速递 · 至尊黑金
+        </div>
+        <span class="status-pill">VIP 推荐礼遇</span>
+      </div>
+
+      <div class="hero-section">
+        <div class="icon-box">
+          <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="goldGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFF2CC"/>
+                <stop offset="45%" stop-color="#E6C36E"/>
+                <stop offset="100%" stop-color="#A67C2E"/>
+              </linearGradient>
+              <linearGradient id="bagGrad" x1="12" y1="20" x2="44" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2B2418"/>
+                <stop offset="100%" stop-color="#0E0D0B"/>
+              </linearGradient>
+            </defs>
+            <path d="M8 24C12 10 34 4 50 14" stroke="url(#goldGrad)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3 3"/>
+            <path d="M55 11L45 14L49 17L51 21L55 11Z" fill="url(#goldGrad)"/>
+            <path d="M22 20V14C22 12.8954 22.8954 12 24 12H32C33.1046 12 34 12.8954 34 14V20" stroke="url(#goldGrad)" stroke-width="2.5" stroke-linecap="round"/>
+            <rect x="14" y="20" width="28" height="34" rx="5" fill="url(#bagGrad)" stroke="url(#goldGrad)" stroke-width="2.2"/>
+            <line x1="22" y1="25" x2="22" y2="49" stroke="url(#goldGrad)" stroke-width="1.5" stroke-opacity="0.65" stroke-linecap="round"/>
+            <line x1="34" y1="25" x2="34" y2="49" stroke="url(#goldGrad)" stroke-width="1.5" stroke-opacity="0.65" stroke-linecap="round"/>
+            <circle cx="19" cy="56" r="2.2" fill="url(#goldGrad)"/>
+            <circle cx="37" cy="56" r="2.2" fill="url(#goldGrad)"/>
+            <circle cx="46" cy="44" r="13" fill="#0d0e12" stroke="url(#goldGrad)" stroke-width="2.2"/>
+            <circle cx="46" cy="44" r="10" fill="url(#goldGrad)"/>
+            <text x="46" y="48" text-anchor="middle" fill="#141008" font-family="Arial, sans-serif" font-weight="900" font-size="10.5">¥88</text>
+          </svg>
+        </div>
+
+        <div class="hero-text">
+          <h2>推介好友寄回国行李</h2>
+          <div class="reward-amount">
+            <span class="currency">立得 ¥</span>
+            <span class="number" id="cardAmount">88</span>
+            <span class="unit">现金 / 运费抵扣</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="qr-section">
+        <div class="qr-frame">
+          <div id="qrcode"></div>
+        </div>
+        <div class="code-label">扫码先出专属验证码 · 自动跳转查看回国行李价格</div>
+        <div class="code-value" id="refCode">DW-000000</div>
+        <div class="qr-url-hint" id="qrUrlHint"></div>
+      </div>
+
+      <div class="rules-list">
+        <div class="rule-item">
+          <span class="check-icon">◆</span>
+          <span><strong>多推多得：</strong>每成功推介 1 位好友下单寄出即奖 88 人民币元</span>
+        </div>
+        <div class="rule-item">
+          <span class="check-icon">◆</span>
+          <span><strong>扫码直达：</strong>手机扫码立即显示验证码并跳转查看最新报价</span>
+        </div>
+        <div class="rule-item">
+          <span class="check-icon">◆</span>
+          <span><strong>本人可用：</strong>老客户下次寄件亦可凭码号直接抵扣 88 元运费</span>
+        </div>
+      </div>
+
+      <div class="cta-group">
+        <button class="btn-copy" onclick="copyInviteText()">复制推荐文案与链接</button>
+        <button class="btn-secondary" onclick="createAndRecordCode()">生成新码</button>
+      </div>
+      <button class="btn-secondary" style="width: 100%;" onclick="downloadPoster()">⬇️ 保存至尊黑金海报</button>
+    </div>
+  </div>
+
+  <!-- 右侧：发码设置 + 本地台账 -->
+  <div class="right-stack">
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>◆ 发码与跳转设置（本地自动保存）</span>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label for="prefix">验证码前缀</label>
+          <input type="text" id="prefix" value="DW" placeholder="例如：DW" />
+        </div>
+        <div>
+          <label for="amount">奖励/抵扣金额（元）</label>
+          <input type="number" id="amount" value="88" min="1" oninput="syncCardAmount()" />
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label for="targetUrl">扫码后跳转的价格网址</label>
+          <input type="text" id="targetUrl" value="https://xn--zbssc327di94a.top/" oninput="refreshCurrentQR()" />
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label for="customer">客户备注（昵称/微信/电话，可选）</label>
+          <input type="text" id="customer" placeholder="例如：老王 寄件备注" />
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>◆ 已发验证码台账（共 <span id="totalCount">0</span> 条）</span>
+      </div>
+
+      <div class="toolbar">
+        <input type="text" id="searchInput" placeholder="搜索验证码或客户备注..." style="flex:1;min-width:180px;" oninput="renderHistory()" />
+        <button class="btn-sm gold" onclick="exportCSV()">导出 CSV</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>专属验证码</th>
+              <th>备注</th>
+              <th>金额</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">已复制到剪贴板</div>
+
+<script>
+  const STORAGE_KEY = 'daowei_referral_jump_v1';
+  const DEFAULT_PRICE_URL = 'https://xn--zbssc327di94a.top/';
+  let currentItem = null;
+  let scannedCode = '';
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  function loadRecords() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+    catch { return []; }
+  }
+
+  function saveRecords(records) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  }
+
+  function randomChars(len) {
+    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return out;
+  }
+
+  function makeUniqueCode(prefix, records) {
+    const used = new Set(records.map(r => r.code));
+    const now = new Date();
+    const ymd = String(now.getFullYear()).slice(2) +
+                String(now.getMonth() + 1).padStart(2, '0') +
+                String(now.getDate()).padStart(2, '0');
+    const cleanPrefix = (prefix || 'DW').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'DW';
+    let code = '';
+    do {
+      code = `${cleanPrefix}-${ymd}-${randomChars(4)}`;
+    } while (used.has(code));
+    return code;
+  }
+
+  function buildQrLink(code) {
+    const base = (document.getElementById('targetUrl').value.trim() || DEFAULT_PRICE_URL);
+    try {
+      const url = new URL(base);
+      url.searchParams.set('code', code);
+      return url.toString();
+    } catch {
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}code=${encodeURIComponent(code)}`;
+    }
+  }
+
+  function syncCardAmount() {
+    const amt = Number(document.getElementById('amount').value) || 88;
+    document.getElementById('cardAmount').textContent = amt;
+  }
+
+  function refreshCurrentQR() {
+    if (currentItem) renderCard(currentItem);
+  }
+
+  function renderCard(item) {
+    currentItem = item;
+    const qrLink = buildQrLink(item.code);
+    document.getElementById('cardAmount').textContent = item.amount;
+    document.getElementById('refCode').textContent = item.code;
+    document.getElementById('qrUrlHint').textContent = qrLink;
+
+    const qrWrap = document.getElementById('qrcode');
+    qrWrap.innerHTML = '';
+    new QRCode(qrWrap, {
+      text: qrLink,
+      width: 148,
+      height: 148,
+      colorDark: '#141008',
+      colorLight: '#fffdf7',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+  }
+
+  function createAndRecordCode() {
+    const prefix = document.getElementById('prefix').value.trim();
+    const customer = document.getElementById('customer').value.trim();
+    const amount = Number(document.getElementById('amount').value) || 88;
+    const records = loadRecords();
+
+    const item = {
+      code: makeUniqueCode(prefix, records),
+      customer,
+      amount,
+      createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+      settled: false
+    };
+
+    records.unshift(item);
+    saveRecords(records);
+    renderCard(item);
+    renderHistory();
+    showToast(`已生成至尊验证码：${item.code}`);
+  }
+
+  function toggleSettled(code) {
+    const records = loadRecords();
+    const target = records.find(r => r.code === code);
+    if (!target) return;
+    target.settled = !target.settled;
+    saveRecords(records);
+    renderHistory();
+    showToast(target.settled ? '已标记为已返现/已抵扣' : '已恢复为待使用');
+  }
+
+  function viewCode(code) {
+    const target = loadRecords().find(r => r.code === code);
+    if (target) {
+      renderCard(target);
+      showToast(`已切换到 ${code}`);
+    }
+  }
+
+  function deleteCode(code) {
+    if (!confirm(`确定删除记录 ${code} 吗？`)) return;
+    const records = loadRecords().filter(r => r.code !== code);
+    saveRecords(records);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const records = loadRecords();
+    document.getElementById('totalCount').textContent = records.length;
+
+    const filtered = q
+      ? records.filter(r =>
+          r.code.toLowerCase().includes(q) ||
+          (r.customer || '').toLowerCase().includes(q)
+        )
+      : records;
+
+    const tbody = document.getElementById('historyBody');
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#a69b86;padding:20px;">暂无记录</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(r => `
+      <tr>
+        <td><strong style="color:#f7e4b5;">${r.code}</strong><br><span class="ticket-tag">${r.createdAt}</span></td>
+        <td>${r.customer || '-'}</td>
+        <td>¥${r.amount}</td>
+        <td>
+          ${r.settled
+            ? `<span class="status-used">已返现/已抵扣</span>`
+            : `<span class="status-unused">待使用</span>`
+          }
+        </td>
+        <td style="white-space:nowrap;">
+          <button class="btn-sm" onclick="viewCode('${r.code}')">看码</button>
+          <button class="btn-sm gold" onclick="toggleSettled('${r.code}')">${r.settled ? '恢复' : '标记已返'}</button>
+          <button class="btn-sm danger" onclick="deleteCode('${r.code}')">删</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function copyInviteText() {
+    if (!currentItem) return;
+    const qrLink = buildQrLink(currentItem.code);
+    const text = `【到位速递 · 至尊推荐】\n专属验证码：${currentItem.code}\n点击查看最新回国行李价格：${qrLink}\n下单出示此验证码，推荐人立得 ¥${currentItem.amount}！`;
+    navigator.clipboard.writeText(text).then(() => showToast('已复制推荐文案和价格链接')).catch(() => showToast('请长按码号手动复制'));
+  }
+
+  function downloadPoster() {
+    if (!currentItem) return;
+    const qrCanvas = document.querySelector('#qrcode canvas');
+    const qrImg = document.querySelector('#qrcode img');
+    if (!qrCanvas && !qrImg) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 540;
+    canvas.height = 700;
+    const ctx = canvas.getContext('2d');
+
+    const bgGrad = ctx.createLinearGradient(0, 0, 540, 700);
+    bgGrad.addColorStop(0, '#1c1710');
+    bgGrad.addColorStop(0.5, '#090a0d');
+    bgGrad.addColorStop(1, '#18130b');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 540, 700);
+
+    const goldGrad = ctx.createLinearGradient(0, 0, 540, 700);
+    goldGrad.addColorStop(0, '#fff2cc');
+    goldGrad.addColorStop(0.5, '#d4af37');
+    goldGrad.addColorStop(1, '#f7e4b5');
+
+    // 双层皇家金框
+    ctx.strokeStyle = goldGrad;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, 18, 504, 664);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(247, 228, 181, 0.45)';
+    ctx.strokeRect(28, 28, 484, 644);
+
+    ctx.fillStyle = '#f7e4b5';
+    ctx.font = 'bold 18px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('◆ 到位速递 · 至尊黑金礼遇 ◆', 270, 82);
+
+    ctx.fillStyle = '#fff8e7';
+    ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('推介好友寄回国行李', 270, 138);
+
+    ctx.fillStyle = goldGrad;
+    ctx.font = 'bold 38px Georgia, "PingFang SC", serif';
+    ctx.fillText(`立得 ¥${currentItem.amount} 现金 / 抵扣`, 270, 196);
+
+    // 鎏金二维码底座
+    ctx.fillStyle = goldGrad;
+    ctx.fillRect(150, 240, 240, 240);
+    ctx.fillStyle = '#fffdf7';
+    ctx.fillRect(158, 248, 224, 224);
+    ctx.drawImage(qrCanvas || qrImg, 170, 260, 200, 200);
+
+    ctx.fillStyle = '#f7e4b5';
+    ctx.font = 'bold 30px monospace';
+    ctx.fillText(currentItem.code, 270, 536);
+
+    ctx.fillStyle = '#a69b86';
+    ctx.font = '16px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('手机扫码先出验证码 · 自动跳转查看回国行李价格', 270, 588);
+    ctx.fillText('多推多得 · 本人寄件亦可抵扣', 270, 620);
+
+    const link = document.createElement('a');
+    link.download = `${currentItem.code}-黑金卡.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('至尊黑金海报已保存');
+  }
+
+  function exportCSV() {
+    const records = loadRecords();
+    if (records.length === 0) return showToast('暂无记录可导出');
+    const header = '专属验证码,客户备注,金额,生成时间,状态,扫码链接\n';
+    const rows = records.map(r =>
+      `${r.code},"${(r.customer || '').replace(/"/g, '""')}",${r.amount},"${r.createdAt}",${r.settled ? '已返现/已抵扣' : '待使用'},"${buildQrLink(r.code)}"`
+    ).join('\n');
+    const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '到位速递至尊推荐验证码台账.csv';
+    link.click();
+  }
+
+  function copyScannedCode() {
+    if (!scannedCode) return;
+    navigator.clipboard.writeText(scannedCode).then(() => showToast('验证码已复制')).catch(() => {});
+  }
+
+  function jumpToPricePage() {
+    const target = buildQrLink(scannedCode);
+    if (window.location.href === target) {
+      document.getElementById('scanModal').classList.remove('active');
+      return;
+    }
+    window.location.href = target;
+  }
+
+  function checkScanLanding() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    if (!code) return;
+
+    scannedCode = code.trim();
+    document.getElementById('scannedCodeText').textContent = scannedCode;
+    document.getElementById('scanModal').classList.add('active');
+
+    let sec = 3;
+    const timer = setInterval(() => {
+      sec -= 1;
+      document.getElementById('countdownNum').textContent = String(Math.max(0, sec));
+      if (sec <= 0) {
+        clearInterval(timer);
+        jumpToPricePage();
+      }
+    }, 1000);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    checkScanLanding();
+    const records = loadRecords();
+    if (records.length > 0) {
+      renderCard(records[0]);
+    } else {
+      createAndRecordCode();
+    }
+    renderHistory();
+  });
+</script>
+</body>
+</html>
